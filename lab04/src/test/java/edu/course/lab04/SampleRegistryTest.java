@@ -1,10 +1,12 @@
 package edu.course.lab04;
 
 import org.junit.jupiter.api.Test;
-import static org.junit.jupiter.api.Assertions.*;
+
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 class SampleRegistryTest {
 
@@ -12,10 +14,13 @@ class SampleRegistryTest {
     void testEqualKeysFindSameValue() {
         SampleRegistry registry = new SampleRegistry();
         SampleId id1 = new SampleId("cats_vs_dogs", 42);
-        SampleId id2 = new SampleId("cats_vs_dogs", 42); // Логически равный ключ
+        SampleId id2 = new SampleId("cats_vs_dogs", 42);
+        DataSample sample = new DataSample("cat", 128);
 
-        registry.put(id1, 1.5);
-        assertEquals(1.5, registry.get(id2)); // Достаем по второму ключу
+        registry.put(id1, sample);
+
+        assertEquals(sample, registry.get(id2));
+        assertTrue(registry.containsKey(id2));
     }
 
     @Test
@@ -23,62 +28,105 @@ class SampleRegistryTest {
         SampleRegistry registry = new SampleRegistry();
         SampleId id1 = new SampleId("dataset", 1);
         SampleId id2 = new SampleId("dataset", 1);
+        DataSample first = new DataSample("cat", 64);
+        DataSample updated = new DataSample("dog", 128);
 
-        registry.put(id1, 10.0);
-        registry.put(id2, 20.0); // Перезаписываем
+        registry.put(id1, first);
+        registry.put(id2, updated);
 
-        assertEquals(1, registry.size()); // Размер не увеличился
-        assertEquals(20.0, registry.get(id1)); // Значение обновилось
+        assertEquals(1, registry.size());
+        assertEquals(updated, registry.get(id1));
     }
 
     @Test
-    void testCollisionWithDifferentKeys() {
+    void testRemoveKey() {
         SampleRegistry registry = new SampleRegistry();
-        
-        // Создаем два разных ключа
-        SampleId id1 = new SampleId("A", 1);
-        SampleId id2 = new SampleId("B", 2);
+        SampleId id = new SampleId("dataset", 1);
+        DataSample sample = new DataSample("cat", 64);
 
-        registry.put(id1, 100.0);
-        registry.put(id2, 200.0);
+        registry.put(id, sample);
+        assertTrue(registry.containsKey(id));
 
-        assertEquals(2, registry.size()); // Оба лежат в таблице
-        assertEquals(100.0, registry.get(id1)); 
-        assertEquals(200.0, registry.get(id2)); 
+        registry.remove(id);
+
+        assertFalse(registry.containsKey(id));
+        assertNull(registry.get(id));
+        assertEquals(0, registry.size());
     }
 
     @Test
-    void testEqualsWithNullAndDifferentType() {
-        SampleId id = new SampleId("dataset", 1);
-        assertFalse(id.equals(null));
-        assertFalse(id.equals("какая-то строка"));
+    void testCollisionWithSameHashCode() {
+        SampleRegistry registry = new SampleRegistry();
+
+        SampleId id1 = new SampleId("A", 1) {
+            @Override
+            public int hashCode() {
+                return 123;
+            }
+        };
+        SampleId id2 = new SampleId("B", 2) {
+            @Override
+            public int hashCode() {
+                return 123;
+            }
+        };
+
+        DataSample s1 = new DataSample("cat", 10);
+        DataSample s2 = new DataSample("dog", 20);
+
+        registry.put(id1, s1);
+        registry.put(id2, s2);
+
+        assertEquals(2, registry.size());
+        assertEquals(s1, registry.get(id1));
+        assertEquals(s2, registry.get(id2));
+    }
+
+    @Test
+    void testEqualsContractAndNullAndDifferentType() {
+        SampleId id1 = new SampleId("dataset", 1);
+        SampleId id2 = new SampleId("dataset", 1);
+        SampleId id3 = new SampleId("dataset", 1);
+
+        assertTrue(id1.equals(id1));
+        assertTrue(id1.equals(id2) && id2.equals(id1));
+        assertTrue(id1.equals(id2) && id2.equals(id3) && id1.equals(id3));
+        assertEquals(id1.hashCode(), id2.hashCode());
+
+        assertFalse(id1.equals(null));
+        assertFalse(id1.equals("какая-то строка"));
     }
 
     @Test
     void testMutableKeyBreaksHashMap() {
-        // Класс с изменяемым полем (для эксперимента)
         class MutableKey {
             int value;
-            MutableKey(int value) { this.value = value; }
+
+            MutableKey(int value) {
+                this.value = value;
+            }
+
             @Override
             public boolean equals(Object o) {
                 if (this == o) return true;
-                if (!(o instanceof MutableKey)) return false;
-                return value == ((MutableKey) o).value;
+                if (!(o instanceof MutableKey that)) return false;
+                return value == that.value;
             }
+
             @Override
-            public int hashCode() { return Objects.hash(value); }
+            public int hashCode() {
+                return Objects.hash(value);
+            }
         }
 
         Map<MutableKey, String> map = new HashMap<>();
         MutableKey key = new MutableKey(10);
         map.put(key, "Данные");
 
-        assertEquals("Данные", map.get(key)); // Пока ключ не изменен - все ок
+        assertEquals("Данные", map.get(key));
 
-        key.value = 20; // ИЗМЕНЯЕМ КЛЮЧ!
+        key.value = 20;
 
-        // Теперь поиск не работает
-        assertNull(map.get(key)); 
+        assertNull(map.get(key));
     }
-} 
+}
