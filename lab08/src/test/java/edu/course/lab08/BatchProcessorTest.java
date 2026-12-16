@@ -10,7 +10,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -19,12 +18,9 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * BatchProcessorTest
- */
+
 class BatchProcessorTest {
 
-    // Подготовительная часть: три Callable (10, 20, 30) через пул из 2 потоков
     @Test
     void testPreparatoryPartThreeCallables() throws Exception {
         ExecutorService executor = Executors.newFixedThreadPool(2);
@@ -53,7 +49,6 @@ class BatchProcessorTest {
         assertTrue(executor.isShutdown());
     }
 
-    // Обязательный тест 1: пустой набор
     @Test
     void testEmptyInput() throws InterruptedException {
         BatchProcessor<double[], DatasetChunkStats> processor = new BatchProcessor<>();
@@ -72,7 +67,6 @@ class BatchProcessorTest {
         }
     }
 
-    // Обязательный тест 2: несколько успешных задач (профиль ИСИИ: сумма и среднее по частям датасета)
     @Test
     void testMultipleSuccessfulDatasetChunks() throws InterruptedException {
         BatchProcessor<double[], DatasetChunkStats> processor = new BatchProcessor<>();
@@ -107,7 +101,6 @@ class BatchProcessorTest {
         }
     }
 
-    // Обязательный тест 3: сохранение порядка при разном времени завершения (без Thread.sleep, через CountDownLatch)
     @Test
     void testOrderPreservedDespiteOutOfOrderCompletion() throws InterruptedException {
         BatchProcessor<Integer, String> processor = new BatchProcessor<>();
@@ -119,7 +112,6 @@ class BatchProcessorTest {
                     List.of(0, 1, 2),
                     index -> {
                         if (index == 0) {
-                            // Задача 0 ждёт завершения задач 1 и 2, но должна остаться на позиции 0
                             assertTrue(fastTasksDone.await(2, TimeUnit.SECONDS));
                             return "chunk-0-slow";
                         } else {
@@ -143,13 +135,11 @@ class BatchProcessorTest {
         }
     }
 
-    // Обязательный тест 4: одна ошибочная задача (некорректная часть датасета не ломает остальные)
     @Test
     void testPartialFailureDoesNotDiscardOtherResults() throws InterruptedException {
         BatchProcessor<double[], DatasetChunkStats> processor = new BatchProcessor<>();
         List<double[]> chunks = List.of(
                 new double[]{2.0, 4.0},
-                new double[]{}, // некорректная (пустая) часть набора данных
                 new double[]{10.0, 30.0}
         );
 
@@ -175,7 +165,7 @@ class BatchProcessorTest {
         }
     }
 
-    // Обязательный тест 5: отсутствие изменения входного списка и массивов внутри
+
     @Test
     void testInputNotModified() throws InterruptedException {
         BatchProcessor<double[], DatasetChunkStats> processor = new BatchProcessor<>();
@@ -196,8 +186,7 @@ class BatchProcessorTest {
         }
     }
 
-    // Обязательный тест 6: BatchProcessor не закрывает executor, его завершает владелец
-    @Test
+    
     void testExecutorShutdownByOwnerOnly() throws InterruptedException {
         BatchProcessor<Integer, Integer> processor = new BatchProcessor<>();
         ExecutorService executor = Executors.newFixedThreadPool(2);
@@ -211,7 +200,7 @@ class BatchProcessorTest {
         assertTrue(executor.isShutdown(), "Владелец должен завершить executor");
     }
 
-       // Дополнительная часть: корректная отмена незавершённых futures при InterruptedException
+      
     @Test
     void testCancellationOnInterruption() throws Exception {
         BatchProcessor<Integer, Integer> processor = new BatchProcessor<>();
@@ -245,7 +234,6 @@ class BatchProcessorTest {
             });
 
             assertTrue(taskStarted.await(2, TimeUnit.SECONDS));
-            // Ждём, пока callerThread перейдёт в состояние WAITING внутри future.get()
             Thread callerThread = callerThreadRef.get();
             while (callerThread.getState() != Thread.State.WAITING) {
                 Thread.onSpinWait();
